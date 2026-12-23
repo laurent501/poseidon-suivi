@@ -1,7 +1,7 @@
 /* Garde la page dans l'iPhone pour qu'elle s'ouvre sans réseau. Ne s'occupe que du dossier iphone/. */
 "use strict";
-var CACHE = "poseidon-iphone-essai-2";
-var FICHIERS = ["./", "calculs.js", "essai.js", "manifest.json", "logo.png", "icone-bombee-180.png", "icone-bombee-512.png"];
+var CACHE = "poseidon-iphone-2.0";
+var FICHIERS = ["./", "calculs.js", "guidage.js", "appli.js", "appli.css", "manifest.json", "logo.png", "icone-bombee-180.png", "icone-bombee-512.png"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {

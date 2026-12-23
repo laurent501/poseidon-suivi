@@ -59,6 +59,86 @@
     return { texte: e > 0 ? "TOURNE À DROITE" : "TOURNE À GAUCHE", ton: "rouge" };
   }
 
-  racine.Calculs = { norm: norm, ecart: ecart, distance: distance, cap: cap, declinaison: declinaison,
-    dm: dm, distanceTexte: distanceTexte, noeuds: noeuds, consigne: consigne };
+  /** Point situé à une distance (m) et un cap (°) donnés. */
+  function deplacer(lat, lon, c, dist) {
+    var d = dist / R, k = c * RAD, p1 = lat * RAD;
+    var p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(k));
+    var l2 = lon * RAD + Math.atan2(Math.sin(k) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+    return { lat: p2 / RAD, lon: l2 / RAD };
+  }
+
+  /** France métropolitaine et ses côtes, en gros : là où le 196 et le 112 sont valables. */
+  function enFrance(lat, lon) { return lat > 41 && lat < 51.8 && lon > -7 && lon < 10; }
+
+  /**
+   * Choix de l'écran de guidage, mêmes règles que Moteur.java :
+   * plus de 150 m : flèche ; de 150 à 30 m : carte si le cap est bon, flèche sinon ;
+   * moins de 30 m, ou moins de 2 nœuds à moins de 150 m : proximité ; moins de 6 m : arrivée (sortie à 9 m, au lieu de 12 sur Android, pour pouvoir refaire l'essai à pied).
+   * Cap bon sous 15° pendant 3 s, mauvais au-dessus de 30° pendant 3 s. Un écran reste au moins 4 s.
+   */
+  function Moteur() {
+    var ecran = "fleche", depuis = -Infinity, capBon = false, bon = null, mauvais = null;
+    this.ecran = function () { return ecran; };
+    this.maj = function (t, dist, ec, nd) {
+      if (ec === null) { capBon = false; bon = mauvais = null; }
+      else if (ec < 15) { mauvais = null; if (bon === null) bon = t; if (t - bon >= 3000) capBon = true; }
+      else if (ec > 30) { bon = null; if (mauvais === null) mauvais = t; if (t - mauvais >= 3000) capBon = false; }
+      else { bon = mauvais = null; }
+      var deja = ecran === "proximite" || ecran === "arrivee", voulu;
+      if (dist < 6 || (ecran === "arrivee" && dist < 9)) voulu = "arrivee";
+      else if (dist <= (deja ? 40 : 30) || (nd < (deja ? 2.5 : 2) && dist <= 150)) voulu = "proximite";
+      else if (dist <= 150) voulu = capBon ? "carte" : "fleche";
+      else voulu = "fleche";
+      if (voulu !== ecran && (voulu === "arrivee" || t - depuis >= 4000)) { ecran = voulu; depuis = t; }
+      return ecran;
+    };
+  }
+
+  /** Sortie simulée : départ à 320 m d'une fausse balise, mauvais cap, correction, écart, ralentissement, arrivée. */
+  function Demo() {
+    var graine = 42, d = deplacer(45.52, -1.17, 205, 320);
+    this.point = { nom: "Balise de démo", lat: 45.52, lon: -1.17 };
+    this.lat = d.lat; this.lon = d.lon; this.cap = 80; this.vit = 3.1; this.temps = 0;
+    this.bruit = function () { graine = (graine * 48271) % 2147483647; return graine / 1073741823.5 - 1; };
+    this.avancer = function (dt) {
+      this.temps += dt;
+      var dist = distance(this.lat, this.lon, this.point.lat, this.point.lon);
+      var dec = dist < 25 ? 0 : this.temps < 10 ? 70 : this.temps >= 70 && this.temps < 80 ? -55 : 0;
+      var e = ecart(cap(this.lat, this.lon, this.point.lat, this.point.lon) + dec, this.cap);
+      this.cap = norm(this.cap + Math.max(-12 * dt, Math.min(12 * dt, e)) + this.bruit() * 2);
+      var v = dist > 60 ? 3.1 : dist > 15 ? 1.6 : dist > 3 ? 0.8 : 0;
+      this.vit += Math.max(-0.6 * dt, Math.min(0.6 * dt, v - this.vit));
+      var n = deplacer(this.lat, this.lon, this.cap, this.vit * dt);
+      this.lat = n.lat; this.lon = n.lon;
+    };
+  }
+
+  function xml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+  /** Même format que l'appli de Brice : les deux applis peuvent s'échanger leurs points. */
+  function gpxEcrire(pts) {
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Poseidon L&amp;B" xmlns="http://www.topografix.com/GPX/1/1">\n' +
+      pts.map(function (p) {
+        return '  <wpt lat="' + p.lat.toFixed(7) + '" lon="' + p.lon.toFixed(7) + '"><time>' + new Date(p.quand).toISOString().slice(0, 19) +
+          "Z</time><name>" + xml(p.nom) + "</name><desc>" + xml(p.note || "") + "</desc></wpt>\n";
+      }).join("") + "</gpx>\n";
+  }
+
+  /** Points (wpt) d'un fichier GPX. Lève une erreur si le fichier n'en est pas un. */
+  function gpxLire(texte) {
+    var doc = new DOMParser().parseFromString(texte, "application/xml");
+    if (doc.getElementsByTagName("parsererror").length || !doc.documentElement || doc.documentElement.localName !== "gpx") throw new Error("pas un fichier GPX");
+    var l = [], w = doc.getElementsByTagNameNS("*", "wpt");
+    for (var i = 0; i < w.length; i++) {
+      var champs = {}, e = w[i].children, la = w[i].getAttribute("lat"), lo = w[i].getAttribute("lon");
+      for (var j = 0; j < e.length; j++) champs[e[j].localName] = e[j].textContent.trim();
+      var p = { lat: parseFloat(la), lon: parseFloat(lo), nom: champs.name || "", note: champs.desc || champs.cmt || "", quand: Date.parse(champs.time) || 0 };
+      if (Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180) l.push(p);
+    }
+    return l;
+  }
+
+  racine.Calculs = { norm: norm, ecart: ecart, distance: distance, cap: cap, deplacer: deplacer, declinaison: declinaison,
+    enFrance: enFrance, dm: dm, distanceTexte: distanceTexte, noeuds: noeuds, consigne: consigne,
+    Moteur: Moteur, Demo: Demo, gpxEcrire: gpxEcrire, gpxLire: gpxLire };
 })(typeof window !== "undefined" ? window : globalThis);
