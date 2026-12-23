@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Poséidon · essai iPhone</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A1724">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Poséidon">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" href="icone-180.png">
+<link rel="manifest" href="manifest.json">
+<style>
+  :root { --nuit:#0A1724; --nuit2:#162A3E; --ivoire:#EFE9DC; --or:#CDAA63; --vert:#2ECC71; --rouge:#FF7566; --jaune:#FFD600; --gris:#A9B4BF; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html { background:var(--nuit); -webkit-text-size-adjust:100%; }
+  body { margin:0 auto; max-width:480px; color:var(--ivoire); font:18px/1.4 -apple-system, system-ui, sans-serif;
+    padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 28px); }
+  .logo { display:block; width:210px; max-width:60%; height:auto; margin:0 auto 4px; }
+  .mode { text-align:center; color:var(--gris); font-size:16px; margin:0 0 16px; }
+  h2 { font-size:20px; color:var(--or); margin:0 0 8px; }
+  p { margin:0 0 10px; }
+  section { border-top:1px solid #2A4259; padding:18px 0; }
+  button { display:block; width:100%; min-height:64px; margin-top:12px; padding:12px; border:0; border-radius:18px;
+    font:700 21px/1.2 -apple-system, system-ui, sans-serif; color:var(--nuit); background:var(--or); touch-action:manipulation; }
+  button.second { background:var(--nuit2); color:var(--ivoire); }
+  button:active { opacity:.75; }
+  button:focus-visible { outline:3px solid #fff; outline-offset:3px; }
+  .etat { font-weight:700; }
+  .vert { color:var(--vert); } .jaune { color:var(--jaune); } .rouge { color:var(--rouge); }
+  .gros { font-size:32px; line-height:1.25; font-weight:700; color:#fff; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .duo { display:flex; gap:16px; margin-top:8px; } .duo > div { flex:1; }
+  .duo span { display:block; color:var(--gris); font-size:16px; } .duo b { font-size:24px; font-variant-numeric:tabular-nums; }
+  .petit { font-size:16px; color:var(--gris); }
+  svg { display:block; width:min(64vw,250px); height:auto; margin:6px auto; }
+  .consigne { text-align:center; font-weight:700; font-size:26px; border-radius:16px; padding:12px; color:var(--nuit); background:var(--gris); }
+  .consigne.vert { background:var(--vert); color:var(--nuit); } .consigne.jaune { background:var(--jaune); color:var(--nuit); } .consigne.rouge { background:var(--rouge); color:var(--nuit); }
+  .centre { text-align:center; }
+  textarea { width:100%; height:210px; margin-top:12px; background:var(--nuit2); color:var(--ivoire); border:0; border-radius:12px; padding:12px; font:16px/1.4 ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<img class="logo" src="logo.png" alt="Poséidon L&amp;B" width="800" height="487">
+<p class="mode" id="mode"></p>
+
+<div id="depart">
+  <p>Cet essai vérifie si ton iPhone sait faire ce dont Poséidon a besoin : te situer, te donner une direction et s'ouvrir sans réseau.</p>
+  <p>Mets-toi dehors. L'iPhone va demander deux autorisations, mouvement puis position : accepte les deux.</p>
+  <button id="commencer">Commencer l'essai</button>
+</div>
+
+<main id="essai" hidden>
+  <section>
+    <h2>Position GPS</h2>
+    <p class="etat" id="gpsEtat" role="status">Attente du GPS…</p>
+    <div class="gros" id="lat">--</div>
+    <div class="gros" id="lon">--</div>
+    <div class="duo">
+      <div><span>Précision</span><b id="precision">--</b></div>
+      <div><span>Vitesse</span><b id="vitesse">--</b></div>
+    </div>
+    <button class="second" id="relancer" hidden>Relancer le GPS</button>
+  </section>
+
+  <section>
+    <h2>Boussole</h2>
+    <p class="etat" id="bousEtat" role="status">Attente de la boussole…</p>
+    <svg viewBox="-110 -110 220 220" role="img" aria-label="Rose des vents">
+      <circle r="100" fill="#162A3E" stroke="#CDAA63" stroke-width="2"/>
+      <g id="rose" font-size="24" font-weight="700" text-anchor="middle" fill="#EFE9DC" font-family="-apple-system, sans-serif">
+        <path d="M0-62 L11 0 L-11 0Z" fill="#FF7566"/><path d="M0 62 L11 0 L-11 0Z" fill="#A9B4BF"/>
+        <text y="-70" fill="#FF7566">N</text><text x="80" y="8">E</text><text y="88">S</text><text x="-80" y="8">O</text>
+      </g>
+      <path d="M0-108 L9-92 L-9-92Z" fill="#fff"/>
+    </svg>
+    <div class="gros centre" id="capMag">--</div>
+    <p class="petit centre" id="capVrai"></p>
+    <p class="petit">Tiens l'iPhone à plat et compare avec l'appli Boussole d'Apple. Elle doit donner à peu près l'un des deux chiffres, selon son réglage « nord géographique ».</p>
+    <button class="second" id="relancerBous" hidden>Autoriser la boussole</button>
+  </section>
+
+  <section>
+    <h2>Retrouver un point</h2>
+    <div id="sansPoint">
+      <p>Marque l'endroit où tu es, éloigne-toi d'au moins 50 m, puis suis la flèche pour revenir.</p>
+      <button id="marquer">Marquer ce point</button>
+    </div>
+    <div id="avecPoint" hidden>
+      <div class="gros centre" id="dist">--</div>
+      <svg viewBox="-110 -110 220 220" id="flecheSvg" role="img" aria-label="Flèche vers le point">
+        <path id="fleche" d="M0-100 L62-5 L24-5 L24 85 L-24 85 L-24-5 L-62-5Z" fill="#A9B4BF" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+      </svg>
+      <div class="consigne" id="consigne">Attente du GPS…</div>
+      <p class="petit centre" id="source" style="margin-top:8px"></p>
+      <button class="second" id="effacer">Effacer ce point</button>
+    </div>
+    <p class="etat jaune" id="pointInfo" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Sans réseau et écran allumé</h2>
+    <p class="etat" id="horsReseau">Copie dans l'iPhone en cours…</p>
+    <p class="etat" id="veille">Écran : vérification…</p>
+    <p class="petit" id="coupures"></p>
+  </section>
+
+  <section>
+    <h2>Envoyer le résultat</h2>
+    <p>Copie le résultat, puis colle-le dans notre conversation. Il ne contient pas ta position.</p>
+    <button id="copier">Copier le résultat</button>
+    <p class="etat vert" id="copieInfo" role="status"></p>
+    <textarea id="rapport" readonly hidden aria-label="Résultat de l'essai"></textarea>
+  </section>
+  <p class="petit">Essai seulement. Ne t'en sers pas pour naviguer. Ta position reste dans ton iPhone, elle n'est envoyée nulle part.</p>
+</main>
+<script src="calculs.js"></script>
+<script src="essai.js"></script>
+</body>
+</html>
