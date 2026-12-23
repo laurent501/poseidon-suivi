@@ -27,6 +27,7 @@
     <button class="bleu" id="tPosition"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 8-2.6 5.4L8 16l2.6-5.4Z"/></svg>Ma position</button>
     <button class="rouge" id="tSecours"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m5 5 4 4M15 15l4 4M19 5l-4 4M9 15l-4 4"/></svg>Secours</button>
   </div>
+  <button class="ivoire bas" id="tCarte">Carte</button>
   <button class="jaune bas" id="bDemo">Démo à quai</button>
   <p class="pied"><span id="gpsPied" role="status">Attente du GPS…</span></p>
   <button class="lien" id="bProbleme">Signaler un problème</button>
@@ -61,7 +62,16 @@
   <div id="simulation" hidden><span>SIMULATION · FAUSSE POSITION</span></div>
   <canvas id="toile" role="img" aria-label="Guidage vers le point"></canvas>
   <p id="gVoix" class="cache" role="status"></p>
-  <div class="deux"><button class="second" id="gRetour">Stop</button><button class="jaune" id="gRecommencer" hidden>Recommencer</button></div>
+  <div class="deux"><button class="second" id="gRetour">Stop</button><button class="jaune" id="gRecommencer" hidden>Recommencer</button><button class="ivoire" id="gCarte">Carte</button></div>
+</main>
+
+<main id="carte" class="ecran plein" hidden>
+  <div id="cZones" role="group" aria-label="Choisir la carte"><button data-zone="nosybe">Nosy Be</button><button data-zone="tamatave">Tamatave</button><button data-zone="soulac">Soulac</button></div>
+  <p id="cEtat" role="status"></p>
+  <div id="cCadre"><canvas id="cToile" role="img" aria-label="Carte"></canvas>
+    <div id="cOutils"><button id="cPlus" aria-label="Agrandir">+</button><button id="cMoins" aria-label="Réduire">−</button><button id="cMoi">Moi</button></div></div>
+  <p id="cNote">Pas de profondeurs, récifs incomplets : ne remplace pas une carte marine.<br>© OpenStreetMap contributors, Overture Maps Foundation</p>
+  <div class="deux"><button class="second" id="cRetour">Retour</button></div>
 </main>
 
 <main id="position" class="ecran" hidden>
@@ -100,6 +110,7 @@
 <div id="info" role="status" hidden></div>
 <script src="calculs.js"></script>
 <script src="guidage.js"></script>
+<script src="carte.js"></script>
 <script src="appli.js"></script>
 </body>
 </html>

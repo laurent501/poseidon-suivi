@@ -42,3 +42,7 @@ dialog button { min-height:60px; font-size:20px; } dialog button:last-child { ma
 @keyframes fond { to { opacity:0; } }
 @media (prefers-reduced-motion: reduce) { #intro { display:none; } }
 @media (max-height:620px) { .tuiles button { min-height:96px; } .tuiles svg { width:32px; height:32px; } }
+#cZones { display:flex; gap:8px; padding:8px 12px 4px; } #cZones button { min-height:48px; margin:0; padding:6px; font-size:18px; background:var(--nuit2); color:var(--ivoire); } #cZones button[aria-pressed=true] { background:var(--or); color:var(--nuit); }
+#cEtat { margin:2px 12px 6px; text-align:center; font-size:17px; } #cCadre { position:relative; flex:1 1 0; min-height:0; } #cToile { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+#cOutils { position:absolute; right:10px; top:10px; } #cOutils button { width:58px; min-height:58px; padding:0; margin:0 0 10px; font-size:30px; background:var(--nuit); color:#fff; border:2px solid #fff; } #cOutils #cMoi { font-size:18px; }
+#cNote { margin:6px 12px 0; font-size:13px; line-height:1.3; text-align:center; white-space:normal; color:var(--gris); }

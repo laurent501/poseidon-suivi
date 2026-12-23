@@ -1,7 +1,7 @@
 /* Poséidon pour iPhone. Tout reste dans le téléphone : aucune position n'est envoyée par l'appli elle-même. */
 (function () {
   "use strict";
-  var C = window.Calculs, VERSION = "2.0";
+  var C = window.Calculs, VERSION = "2.1";
   var CLE_POINTS = "poseidon-iphone-points", CLE_NUM = "poseidon-iphone-compteur", CLE_DER = "poseidon-iphone-derniere", CLE_TEL = "poseidon-iphone-secours", CLE_ERR = "poseidon-iphone-erreur";
   function $(id) { return document.getElementById(id); }
   function lire(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -93,7 +93,7 @@
       h = C.norm(h + a);
       bous = bous === null || Date.now() - bousA > 3000 ? h : C.norm(bous + .25 * C.ecart(h, bous));
       bousPrec = e.webkitCompassAccuracy; bousA = Date.now();
-      if (courant === "guidage" || courant === "position") rafraichir();
+      if (courant === "guidage" || courant === "position" || courant === "carte") rafraichir();
     });
   }
   /** Doit être appelée depuis un toucher : l'iPhone l'exige, et le redemande parfois à chaque ouverture. */
@@ -204,13 +204,13 @@
   function ouvrirGuidage(p) {
     voulu = null; vouluA = 0; cible = p; moteur = new C.Moteur(); trace = []; traceA = 0; capGps = null; avant = null;
     demo = null; clearInterval(minuteurDemo);
-    $("simulation").hidden = true; $("gRecommencer").hidden = true;
+    $("simulation").hidden = true; $("gRecommencer").hidden = true; $("gCarte").hidden = false;
     aller("guidage");
   }
   function ouvrirDemo() {
     var d = new C.Demo();
     ouvrirGuidage(d.point); demo = d;
-    $("simulation").hidden = false; $("gRecommencer").hidden = false;
+    $("simulation").hidden = false; $("gRecommencer").hidden = false; $("gCarte").hidden = true;
     minuteurDemo = setInterval(pasDemo, 500); pasDemo();
   }
   /** Une étape toutes les 0,5 s vaut 1 s simulée. */
@@ -247,6 +247,36 @@
     var consigne = ec === null ? "avance tout droit" : C.consigne(ec).texte, phrase = (e === "arrivee" ? "vous y êtes, " : "") + consigne;
     if (phrase !== dit || Date.now() - voixA > 5000) { dit = phrase; voixA = Date.now(); $("gVoix").textContent = C.distanceTexte(dist) + ", " + phrase; }
     avant = e;
+  }
+
+  // ---------- Carte ----------
+  var carte = new window.Carte($("cToile"), function () { suivre = false; }), suivre = true, carteDepuis = "accueil", NOMS = { nosybe: "Nosy Be", tamatave: "Tamatave", soulac: "Soulac" };
+  function ouvrirCarte(depuis) {
+    var p = meilleurePosition(), z = p && carte.zonePour(p.lat, p.lon);
+    carteDepuis = depuis; aller("carte");
+    if (z) montrerMoi(z, p); else choisirZone(carte.zone() || "nosybe");
+  }
+  function montrerMoi(z, p) {
+    chargerZone(z, function () {
+      suivre = true;
+      var d = cible && !demo ? C.distance(p.lat, p.lon, cible.lat, cible.lon) : 0; // assez large pour voir aussi le point visé
+      carte.centrer(p.lat, p.lon, d > 0 ? Math.max(1500, Math.min(60000, 111320 * 140 / Math.max(d, 150))) : 20000);
+    });
+  }
+  function choisirZone(z) { chargerZone(z, function () { suivre = false; carte.centrerZone(z); }); }
+  function chargerZone(z, suite) {
+    carte.ouvrir(z).then(function () {
+      Array.prototype.forEach.call(document.querySelectorAll("[data-zone]"), function (b) { b.setAttribute("aria-pressed", b.dataset.zone === z); });
+      suite(); rafraichir();
+    }).catch(function (e) { ecrire(CLE_ERR, String(e)); info("Carte de " + NOMS[z] + " indisponible : ouvre Poséidon une fois avec du réseau."); });
+  }
+  function majCarte() {
+    var p = meilleurePosition(), ok = frais(), ici = p && carte.zonePour(p.lat, p.lon), e = $("cEtat");
+    var parGps = ok && fix.cap !== null && C.noeuds(fix.vit || 0) >= 2;
+    carte.donnees = { position: p, frais: ok, points: points, cible: demo ? null : cible, cap: parGps ? fix.cap : ok ? capBoussole(fix) : null };
+    e.textContent = !p ? "Attente du GPS…" : !ici ? "Tu es hors des trois cartes." : ici !== carte.zone() ? "Tu n'es pas sur cette carte" : !ok ? "ANCIENNE position, " + age(p.quand) : cible && !demo ? (moteur.ecran() === "arrivee" ? "VOUS Y ÊTES · " : "") + cible.nom + " à " + C.distanceTexte(C.distance(p.lat, p.lon, cible.lat, cible.lon)) : "Position actuelle, ± " + C.distanceTexte(p.prec);
+    e.className = "etat " + (ok && ici && ici === carte.zone() ? "vert" : "jaune");
+    if (suivre && ok && ici && ici === carte.zone()) carte.centrer(p.lat, p.lon); else carte.demander();
   }
 
   // ---------- Position, secours, envoi ----------
@@ -297,6 +327,7 @@
     if (courant === "accueil") $("gpsPied").textContent = frais() ? "GPS reçu, ± " + C.distanceTexte(fix.prec) : fix ? "GPS perdu, dernière position " + age(fix.quand) : "Attente du GPS…";
     else if (courant === "marquer") essayerMarquer();
     else if (courant === "guidage") { if (!demo) guider(frais() ? fix : null, capBoussole(fix), Date.now()); }
+    else if (courant === "carte") { if (cible && !demo) guider(frais() ? fix : null, capBoussole(fix), Date.now()); majCarte(); } // l'alarme d'arrivée sonne aussi depuis la carte
     else if (courant === "secours") majSecours();
     else if (courant === "position") {
       var p = meilleurePosition(), ok = frais(), nd = ok && fix.vit !== null ? C.noeuds(fix.vit) : null, parGps = ok && fix.cap !== null && nd >= 2, cap = parGps ? fix.cap : ok ? capBoussole(fix) : null;
@@ -324,6 +355,11 @@
   clic("tAller", function () { demanderBoussole(); aller("points"); });
   clic("tPosition", function () { demanderBoussole(); aller("position"); });
   clic("tSecours", function () { aller("secours"); }); // aucune demande d'autorisation ici : rien ne doit gêner
+  clic("tCarte", function () { demanderBoussole(); ouvrirCarte("accueil"); }); clic("gCarte", function () { ouvrirCarte("guidage"); });
+  clic("cRetour", function () { aller(carteDepuis); });
+  clic("cPlus", function () { carte.zoomer(1.7); }); clic("cMoins", function () { carte.zoomer(1 / 1.7); });
+  clic("cMoi", function () { var p = meilleurePosition(), z = p && carte.zonePour(p.lat, p.lon); if (z) montrerMoi(z, p); else info(p ? "Tu es hors des trois cartes." : "Pas encore de position."); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-zone]"), function (b) { b.addEventListener("click", function () { choisirZone(b.dataset.zone); }); });
   clic("bDemo", ouvrirDemo); clic("gRecommencer", ouvrirDemo); clic("gRetour", fermerGuidage);
   clic("bProbleme", function () { copier(diagnostic(), "Copié. Colle-le dans notre conversation et décris le problème."); });
   Array.prototype.forEach.call(document.querySelectorAll(".retour"), function (b) { b.addEventListener("click", function () { aller("accueil"); }); });
